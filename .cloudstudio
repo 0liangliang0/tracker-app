@@ -1,0 +1,4 @@
+[[app]]
+name = "app"
+port = 3_000
+cmd = 'cd "/workspace/TrackerWeb" && python3 server.py 3000'

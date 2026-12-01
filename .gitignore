@@ -1,0 +1,5 @@
+.codebuddy/
+__pycache__/
+*.pyc
+preview-*.png
+iOS事项追踪器-完整源码.zip
