@@ -1,0 +1,57 @@
+name: 彩票开奖监控
+
+# 定时抓取开奖号码并推送。中国开奖时间多为 21:00-21:30（北京时间 = UTC+8）。
+# GitHub Actions 的 cron 使用 UTC，故每 10 分钟检查一次，覆盖开奖时段。
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:  # 支持在 Actions 页面手动点击运行
+
+# 需要写权限，把更新后的开奖状态提交回仓库（避免重复推送）
+permissions:
+  contents: write
+
+concurrency:
+  group: lottery-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 检出仓库
+        uses: actions/checkout@v4
+
+      - name: 设置 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 运行开奖监控
+        env:
+          # 推送渠道（在仓库 Settings → Secrets and variables → Actions 中配置）
+          SERVERCHAN_SCKEY: ${{ secrets.SERVERCHAN_SCKEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          WECHAT_WORK_WEBHOOK: ${{ secrets.WECHAT_WORK_WEBHOOK }}
+          # 可选：只监控指定彩种，逗号分隔（留空则监控全部）
+          ONLY_WATCH: ${{ vars.ONLY_WATCH }}
+        run: python3 scripts/lottery_monitor.py
+
+      - name: 回写开奖状态
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- state/lottery-state.json; then
+            git add state/lottery-state.json
+            git commit -m "chore: 更新彩票开奖状态 [skip ci]"
+            git push
+          else
+            echo "状态无变化，无需提交"
+          fi
