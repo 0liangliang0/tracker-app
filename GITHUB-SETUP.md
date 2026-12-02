@@ -90,3 +90,31 @@ GITHUB_TOKEN=你的Token GITHUB_USER=你的用户名 REPO=tracker-app VISIBILITY
 4. 想立即测试推送：把 `state/lottery-state.json` 里某个彩种的 `issue` 改成一个旧期号并提交，再次手动运行，就会触发一次推送。测试完记得改回或让它自动更新。
 
 > 提示：GitHub 对公开仓库的 Actions 免费，私有仓库也有每月免费额度。每 10 分钟一次的定时任务完全在免费范围内。GH Actions 的 cron 在高负载时可能延迟几分钟，属正常现象。
+
+## 五、云端编译未签名 IPA（build-ipa.yml）
+
+本机是 Linux，没有 Swift/Xcode，无法直接编译 iOS 安装包。因此配套了云端编译工作流：
+
+- 文件：`.github/workflows/build-ipa.yml`
+- 原理：用 GitHub 的 macOS 云主机（自带 Xcode）编译项目，ad-hoc 签名后导出未签名 IPA，作为 Actions 构建产物提供下载。
+- 触发：在仓库 **Actions → 编译未签名 IPA → Run workflow** 手动运行；或打 `v*` 的 tag 自动触发。
+- 下载：运行完成后，进入该次运行页面，底部 **Artifacts** 里下载 `TrackerApp-unsigned-ipa`（zip 包，内含 `.ipa`）。
+
+### 安装到 iPhone
+
+未签名 IPA 不能直接双击安装，需侧载工具：
+
+- **AltStore / AltPalette**：电脑端安装 AltServer，用 Apple ID 给 App 签名后侧载（免费 Apple ID 即可，7 天有效需重签）。
+- **Sideloadly**：电脑端连接手机，拖入 IPA，填 Apple ID 签名安装。
+- 企业签名/超级签名服务：第三方付费渠道，可长期安装。
+
+### 当前状态与排查
+
+实测触发两次，Job 均在 1 秒内被取消、runner 未分配、无 step 执行，属**账号级 Actions 限制**（非编译错误）。常见原因与处理：
+
+1. **Actions 额度不足**：免费账户私有仓库每月有分钟额度，用尽后 Job 会被立即取消。到 Settings → Billing & plans 查看 Actions 用量；把仓库改为 Public 可获无限免费额度（公开仓库 Actions 免费不限量）。
+2. **新账号/风控限制**：部分新号或异常登录环境会临时禁用 Actions，表现为秒级取消。等待 24 小时或完成账号验证后重试。
+3. **Actions 未启用**：Settings → Actions → General，确认「Allow all actions and reusable workflows」已勾选。
+4. **手动验证**：改 Public 后，在 Actions 页面手动点 Run workflow 重跑；若仍秒退，看运行页面的日志确认具体报错。
+
+> 提示：彩票开奖监控（lottery-monitor.yml）同样依赖 Actions，若账号 Actions 受限，该定时任务也无法运行，需一并按上述步骤排查。
